@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RPG Quest Tracker</title>
+    <style>
+        :root {
+            --bg: #121212;
+            --card-bg: #1e1e1e;
+            --text: #e0e0e0;
+            --green: #2e7d32;
+            --green-hover: #1b5e20;
+            --red: #c62828;
+            --red-hover: #b71c1c;
+            --btn-bg: #333;
+            --border: #444;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+        }
+
+        /* HEADER & INPUTS */
+        .controls {
+            background: var(--card-bg);
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-bottom: 30px;
+            border: 1px solid var(--border);
+        }
+
+        h1 { margin: 0; font-size: 1.5rem; margin-right: 20px; }
+
+        input, button {
+            padding: 10px 15px;
+            border-radius: 4px;
+            border: 1px solid var(--border);
+            background: #252525;
+            color: white;
+            font-size: 1rem;
+        }
+
+        input:focus { outline: 2px solid #555; }
+
+        .btn-create {
+            background: #0d47a1;
+            border-color: #0d47a1;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        .btn-create:hover { background: #1565c0; }
+
+        /* QUEST GRID */
+        .quest-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+            gap: 20px;
+        }
+
+        /* QUEST CARD */
+        .quest-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 20px;
+            position: relative;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+            transition: transform 0.2s;
+        }
+
+        .quest-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 15px;
+        }
+
+        .quest-title {
+            font-size: 1.2rem;
+            font-weight: bold;
+            margin: 0;
+            word-break: break-word;
+        }
+
+        .quest-status {
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            padding: 2px 6px;
+            border-radius: 4px;
+            margin-left: 10px;
+            white-space: nowrap;
+        }
+        .status-active { background: #333; color: #aaa; }
+        .status-success { background: var(--green); color: white; }
+        .status-fail { background: var(--red); color: white; }
+
+        .btn-delete {
+            background: transparent;
+            border: none;
+            color: #666;
+            cursor: pointer;
+            font-size: 1.2rem;
+            padding: 0 5px;
+        }
+        .btn-delete:hover { color: var(--red); }
+
+        /* TRACKS */
+        .track-row {
+            margin-bottom: 15px;
+        }
+
+        .track-info {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.9rem;
+            margin-bottom: 5px;
+            color: #bbb;
+        }
+
+        .bar-container {
+            height: 25px;
+            background: #111;
+            border-radius: 4px;
+            position: relative;
+            overflow: hidden;
+            border: 1px solid #333;
+            display: flex; /* For ticks */
+        }
+
+        .bar-fill {
+            height: 100%;
+            transition: width 0.3s ease;
+            position: absolute;
+            z-index: 1;
+        }
+        .fill-green { background-color: var(--green); }
+        .fill-red { background-color: var(--red); }
+
+        /* TICKS (The blocks) */
+        .ticks-layer {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            display: flex;
+            z-index: 2;
+        }
+        .tick {
+            flex: 1;
+            border-right: 1px solid rgba(0,0,0,0.5);
+            height: 100%;
+        }
+        .tick:last-child { border-right: none; }
+
+        /* BUTTONS */
+        .track-controls {
+            display: flex;
+            gap: 10px;
+            margin-top: 5px;
+        }
+
+        .btn-track {
+            flex: 1;
+            cursor: pointer;
+            font-weight: bold;
+            opacity: 0.9;
+            border: none;
+        }
+        .btn-track:hover { opacity: 1; }
+        
+        .btn-plus-green { background: var(--green); }
+        .btn-minus { background: #333; color: #888; flex: 0 0 40px; }
+        .btn-plus-red { background: var(--red); }
+
+        /* DISABLED STATE */
+        .quest-card.finished .btn-track {
+            pointer-events: none;
+            opacity: 0.2;
+        }
+        .quest-card.finished {
+            opacity: 0.8;
+            border-color: #555;
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- INPUT AREA -->
+    <div class="controls">
+        <h1>Quest Tracker</h1>
+        <input type="text" id="newQuestName" placeholder="Quest Name (e.g. Escort the Prince)" style="width: 300px;">
+        <input type="number" id="newQuestLength" placeholder="Steps" value="5" min="2" max="50" style="width: 80px;">
+        <button class="btn-create" onclick="addQuest()">+ Add Quest</button>
+    </div>
+
+    <!-- QUESTS CONTAINER -->
+    <div class="quest-grid" id="questContainer">
+        <!-- Quests will appear here via JS -->
+    </div>
+
+<script>
+    // State
+    let quests = [];
+
+    // On Load: Check for saved data
+    window.onload = function() {
+        const saved = localStorage.getItem('mySoloQuests');
+        if (saved) {
+            quests = JSON.parse(saved);
+            renderQuests();
+        }
+    }
+
+    function saveData() {
+        localStorage.setItem('mySoloQuests', JSON.stringify(quests));
+    }
+
+    function addQuest() {
+        const nameInput = document.getElementById('newQuestName');
+        const lenInput = document.getElementById('newQuestLength');
+        
+        const name = nameInput.value.trim() || "Untitled Quest";
+        const len = parseInt(lenInput.value) || 5;
+
+        const newQuest = {
+            id: Date.now(), // simple unique ID
+            name: name,
+            max: len,
+            momentum: 0,
+            tension: 0,
+            status: 'active' // active, success, fail
+        };
+
+        quests.unshift(newQuest); // Add to top
+        nameInput.value = "";
+        saveData();
+        renderQuests();
+    }
+
+    function deleteQuest(id) {
+        if(confirm("Remove this quest?")) {
+            quests = quests.filter(q => q.id !== id);
+            saveData();
+            renderQuests();
+        }
+    }
+
+    function updateProgress(id, type, change) {
+        const quest = quests.find(q => q.id === id);
+        if (!quest || quest.status !== 'active') return;
+
+        if (type === 'momentum') {
+            quest.momentum += change;
+            if (quest.momentum < 0) quest.momentum = 0;
+            if (quest.momentum > quest.max) quest.momentum = quest.max;
+        } else {
+            quest.tension += change;
+            if (quest.tension < 0) quest.tension = 0;
+            if (quest.tension > quest.max) quest.tension = quest.max;
+        }
+
+        // Check Logic
+        if (quest.momentum >= quest.max) {
+            quest.status = 'success';
+        } else if (quest.tension >= quest.max) {
+            quest.status = 'fail';
+        } else {
+            quest.status = 'active'; // In case we decremented back from a finished state
+        }
+
+        saveData();
+        renderQuests();
+    }
+
+    function renderQuests() {
+        const container = document.getElementById('questContainer');
+        container.innerHTML = '';
+
+        quests.forEach(q => {
+            const momPct = (q.momentum / q.max) * 100;
+            const tenPct = (q.tension / q.max) * 100;
+            
+            // Generate Status Badge
+            let statusBadge = '<span class="quest-status status-active">Active</span>';
+            if (q.status === 'success') statusBadge = '<span class="quest-status status-success">COMPLETE</span>';
+            if (q.status === 'fail') statusBadge = '<span class="quest-status status-fail">FAILED</span>';
+
+            // Generate Ticks HTML
+            let ticksHtml = '';
+            for(let i=0; i<q.max; i++) {
+                ticksHtml += `<div class="tick"></div>`;
+            }
+
+            const isFinished = q.status !== 'active' ? 'finished' : '';
+
+            const html = `
+                <div class="quest-card ${isFinished}">
+                    <div class="quest-header">
+                        <h3 class="quest-title">${q.name}</h3>
+                        <div>
+                            ${statusBadge}
+                            <button class="btn-delete" onclick="deleteQuest(${q.id})">&times;</button>
+                        </div>
+                    </div>
+
+                    <!-- SUCCESS TRACK -->
+                    <div class="track-row">
+                        <div class="track-info">
+                            <span>Success</span>
+                            <span>${q.momentum} / ${q.max}</span>
+                        </div>
+                        <div class="bar-container">
+                            <div class="ticks-layer">${ticksHtml}</div>
+                            <div class="bar-fill fill-green" style="width: ${momPct}%"></div>
+                        </div>
+                        <div class="track-controls">
+                            <button class="btn-track btn-minus" onclick="updateProgress(${q.id}, 'momentum', -1)">-</button>
+                            <button class="btn-track btn-plus-green" onclick="updateProgress(${q.id}, 'momentum', 1)">Momentum +</button>
+                        </div>
+                    </div>
+
+                    <!-- FAILURE TRACK -->
+                    <div class="track-row">
+                        <div class="track-info">
+                            <span>Failure / Danger</span>
+                            <span>${q.tension} / ${q.max}</span>
+                        </div>
+                        <div class="bar-container">
+                            <div class="ticks-layer">${ticksHtml}</div>
+                            <div class="bar-fill fill-red" style="width: ${tenPct}%"></div>
+                        </div>
+                        <div class="track-controls">
+                            <button class="btn-track btn-minus" onclick="updateProgress(${q.id}, 'tension', -1)">-</button>
+                            <button class="btn-track btn-plus-red" onclick="updateProgress(${q.id}, 'tension', 1)">Tension +</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            container.innerHTML += html;
+        });
+    }
+</script>
+
+</body>
+</html>
